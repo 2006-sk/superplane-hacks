@@ -1,0 +1,413 @@
+apiVersion: "v1"
+kind: "Canvas"
+metadata:
+  id: "a23f87a2-fb04-4e14-921f-53f49285232a"
+  name: "cosmic-quest"
+  description: ""
+  isTemplate: false
+spec:
+  nodes:
+    - id: "render-deploy-rollback-deploy--main-f676c9"
+      name: "Rollback Deploy (Main)"
+      type: "TYPE_ACTION"
+      component: "render.deploy"
+      configuration:
+        clearCache: false
+        service: "srv-d8dksse8bjmc73a9jljg"
+      position:
+        x: 1400
+        "y": 1230
+      isCollapsed: false
+      integration:
+        id: "e1624255-a929-45be-be3a-00e6ed3c83eb"
+      paused: false
+    - id: "update-worker-redis-url"
+      name: "Set Worker REDIS_URL"
+      type: "TYPE_ACTION"
+      component: "render.updateEnvVar"
+      configuration:
+        emitValue: false
+        key: "REDIS_URL"
+        service: "srv-d8dksse8bjmc73a9jljg"
+        value: "redis://red-d8dlslc2m8qs738ci8dg:6379"
+        valueStrategy: "set"
+      position:
+        x: 1400
+        "y": 410
+      isCollapsed: false
+      integration:
+        id: "e1624255-a929-45be-be3a-00e6ed3c83eb"
+      paused: false
+    - id: "reset-worker-active-branch"
+      name: "Reset Worker ACTIVE_BRANCH"
+      type: "TYPE_ACTION"
+      component: "render.updateEnvVar"
+      configuration:
+        emitValue: false
+        key: "ACTIVE_BRANCH"
+        service: "srv-d8dlq0navr4c73ft91c0"
+        value: "main"
+        valueStrategy: "set"
+      position:
+        x: 2040
+        "y": 1230
+      isCollapsed: false
+      integration:
+        id: "e1624255-a929-45be-be3a-00e6ed3c83eb"
+      paused: false
+    - id: "render-updateenvvar-reset-branch-to-main-dad3eb"
+      name: "Reset Branch to Main"
+      type: "TYPE_ACTION"
+      component: "render.updateEnvVar"
+      configuration:
+        emitValue: false
+        key: "BRANCH"
+        service: "srv-d8dksse8bjmc73a9jljg"
+        value: "main"
+        valueStrategy: "set"
+      position:
+        x: 5240
+        "y": 50
+      isCollapsed: false
+      integration:
+        id: "e1624255-a929-45be-be3a-00e6ed3c83eb"
+      paused: false
+    - id: "render-deploy-deploy-pr-branch-c32735"
+      name: "Deploy PR Branch"
+      type: "TYPE_ACTION"
+      component: "render.deploy"
+      configuration:
+        clearCache: false
+        service: "srv-d8dksse8bjmc73a9jljg"
+      position:
+        x: 3320
+        "y": 410
+      isCollapsed: false
+      integration:
+        id: "e1624255-a929-45be-be3a-00e6ed3c83eb"
+      paused: false
+    - id: "component-node-a5hqst"
+      name: "Analyze PR Risk"
+      type: "TYPE_ACTION"
+      component: "http"
+      configuration:
+        authorization:
+          credential:
+            key: "GROQ_API_KEY"
+            secret: "groq"
+          type: "bearer"
+        contentType: "application/json"
+        headers: null
+        json:
+          messages:
+            - content: "You are an expert code reviewer helping assess deployment risk for pull requests."
+              role: "system"
+            - content: "Analyze this PR and provide:\n1. Risk score: HIGH, MEDIUM, or LOW\n2. Affected files (list them)\n3. Brief summary\n\nPR Title: {{ root().data.pull_request.title }}\nPR Branch: {{ root().data.pull_request.head.ref }}\nPR Author: {{ root().data.pull_request.user.login }}\nPR Body: {{ root().data.pull_request.body }}"
+              role: "user"
+          model: "llama-3.3-70b-versatile"
+        method: "POST"
+        queryParams: null
+        retry:
+          enabled: true
+          intervalSeconds: 7
+          maxAttempts: 5
+          strategy: "fixed"
+        timeoutSeconds: 10
+        url: "https://api.groq.com/openai/v1/chat/completions"
+      position:
+        x: 760
+        "y": 410
+      isCollapsed: false
+      paused: false
+    - id: "get-redis-status"
+      name: "Get Redis Status"
+      type: "TYPE_ACTION"
+      component: "http"
+      configuration:
+        authorization:
+          credential:
+            key: "RENDER_API_KEY"
+            secret: "render"
+          type: "bearer"
+        headers: null
+        method: "GET"
+        queryParams: null
+        retry:
+          enabled: true
+          intervalSeconds: 7
+          maxAttempts: 3
+          strategy: "fixed"
+        successCodes: "200"
+        timeoutSeconds: 10
+        url: "https://api.render.com/v1/redis/red-d8dlslc2m8qs738ci8dg"
+      position:
+        x: 5240
+        "y": 770
+      isCollapsed: false
+      paused: false
+    - id: "render-updateenvvar-reset-branch-to-main-b5e01d"
+      name: "Reset Branch to Main"
+      type: "TYPE_ACTION"
+      component: "render.updateEnvVar"
+      configuration:
+        emitValue: false
+        key: "BRANCH"
+        service: "srv-d8dksse8bjmc73a9jljg"
+        value: "main"
+        valueStrategy: "set"
+      position:
+        x: 760
+        "y": 1230
+      isCollapsed: false
+      integration:
+        id: "e1624255-a929-45be-be3a-00e6ed3c83eb"
+      paused: false
+    - id: "github-createissuecomment-comment-failure---fix-842e79"
+      name: "Comment Failure + Fix"
+      type: "TYPE_ACTION"
+      component: "github.createIssueComment"
+      configuration:
+        body: "## Deploy Failed\n\n**Branch:** `{{ root().data.pull_request.head.ref }}`\n**Deploy ID:** `{{ $['Deploy PR Branch'].data.deployId }}`\n\n---\n### AI Failure Analysis & Fix Recommendation\n{{ $['Analyze Deploy Failure'].data.body.choices[0].message.content }}\n\n> Initiating rollback to `main`...\n"
+        issueNumber: "{{ root().data.pull_request.number }}"
+        repository: "superplane"
+      metadata:
+        repository:
+          id: 1254631427
+          name: "superplane"
+          url: "https://github.com/Aditya-N18/superplane"
+      position:
+        x: 4600
+        "y": 230
+      isCollapsed: false
+      integration:
+        id: "f724546c-89de-4892-9a88-910b78a723e3"
+      paused: false
+    - id: "component-node-s62gbv"
+      name: "Get Service Info"
+      type: "TYPE_ACTION"
+      component: "render.getService"
+      configuration:
+        service: "srv-d8dksse8bjmc73a9jljg"
+      position:
+        x: 3960
+        "y": 590
+      isCollapsed: false
+      integration:
+        id: "e1624255-a929-45be-be3a-00e6ed3c83eb"
+      paused: false
+    - id: "component-node-m5ji1l"
+      name: "On PR Opened"
+      type: "TYPE_TRIGGER"
+      component: "github.onPullRequest"
+      configuration:
+        actions:
+          - "opened"
+        repository: "superplane"
+      metadata:
+        repository:
+          id: 1254631427
+          name: "superplane"
+          url: "https://github.com/Aditya-N18/superplane"
+      position:
+        x: 120
+        "y": 410
+      isCollapsed: false
+      integration:
+        id: "f724546c-89de-4892-9a88-910b78a723e3"
+      paused: false
+    - id: "render-deploy-rollback-deploy--main-af32c7"
+      name: "Rollback Deploy (Main)"
+      type: "TYPE_ACTION"
+      component: "render.deploy"
+      configuration:
+        clearCache: false
+        service: "srv-d8dksse8bjmc73a9jljg"
+      position:
+        x: 5880
+        "y": 410
+      isCollapsed: false
+      integration:
+        id: "e1624255-a929-45be-be3a-00e6ed3c83eb"
+      paused: false
+    - id: "get-db-status"
+      name: "Get DB Status"
+      type: "TYPE_ACTION"
+      component: "http"
+      configuration:
+        authorization:
+          credential:
+            key: "RENDER_API_KEY"
+            secret: "render"
+          type: "bearer"
+        headers: null
+        method: "GET"
+        queryParams: null
+        retry:
+          enabled: true
+          intervalSeconds: 7
+          maxAttempts: 3
+          strategy: "fixed"
+        successCodes: "200"
+        timeoutSeconds: 10
+        url: "https://api.render.com/v1/postgres/dpg-d8dl7gernols739fiv20-a"
+      position:
+        x: 5240
+        "y": 410
+      isCollapsed: false
+      paused: false
+    - id: "github-onpullrequest-on-pr-closed-76e87a"
+      name: "On PR Closed"
+      type: "TYPE_TRIGGER"
+      component: "github.onPullRequest"
+      configuration:
+        actions:
+          - "closed"
+        repository: "superplane"
+      metadata:
+        repository:
+          id: 1254631427
+          name: "superplane"
+          url: "https://github.com/Aditya-N18/superplane"
+      position:
+        x: 120
+        "y": 1230
+      isCollapsed: false
+      integration:
+        id: "f724546c-89de-4892-9a88-910b78a723e3"
+      paused: false
+    - id: "http-analyze-deploy-failure-ca54fb"
+      name: "Analyze Deploy Failure"
+      type: "TYPE_ACTION"
+      component: "http"
+      configuration:
+        authorization:
+          credential:
+            key: "GROQ_API_KEY"
+            secret: "groq"
+          type: "bearer"
+        contentType: "application/json"
+        headers: null
+        json:
+          messages:
+            - content: "You are a DevOps expert analyzing deployment failures and recommending fixes."
+              role: "system"
+            - content: "A Render deployment has failed. Analyze and recommend a fix.\n\nPR Branch: {{ root().data.pull_request.head.ref }}\nDeploy ID: {{ $['Deploy PR Branch'].data.deployId }}\nDeploy Status: {{ $['Deploy PR Branch'].data.status }}\n\nProvide:\n1. Likely cause\n2. Fix steps\n3. Rollback recommendation (YES/NO)"
+              role: "user"
+          model: "llama-3.3-70b-versatile"
+        method: "POST"
+        queryParams: null
+        retry:
+          enabled: true
+          intervalSeconds: 7
+          maxAttempts: 5
+          strategy: "fixed"
+        timeoutSeconds: 10
+        url: "https://api.groq.com/openai/v1/chat/completions"
+      position:
+        x: 3960
+        "y": 230
+      isCollapsed: false
+      paused: false
+    - id: "github-createissuecomment-comment-preview---risk-930e4a"
+      name: "Comment Preview + Risk"
+      type: "TYPE_ACTION"
+      component: "github.createIssueComment"
+      configuration:
+        body: "## Preview Deployment Ready\n\n**Branch:** `{{ root().data.pull_request.head.ref }}`\n**Preview URL:** {{ $['Get Service Info'].data.dashboardUrl }}\n\n---\n### AI Risk Analysis\n{{ $['Analyze PR Risk'].data.body.choices[0].message.content }}\n"
+        issueNumber: "{{ root().data.pull_request.number }}"
+        repository: "superplane"
+      metadata:
+        repository:
+          id: 1254631427
+          name: "superplane"
+          url: "https://github.com/Aditya-N18/superplane"
+      position:
+        x: 4600
+        "y": 590
+      isCollapsed: false
+      integration:
+        id: "f724546c-89de-4892-9a88-910b78a723e3"
+      paused: false
+    - id: "render-updateenvvar-set-branch-env-var-b4b9d9"
+      name: "Set Branch Env Var"
+      type: "TYPE_ACTION"
+      component: "render.updateEnvVar"
+      configuration:
+        emitValue: false
+        key: "BRANCH"
+        service: "srv-d8dksse8bjmc73a9jljg"
+        value: "{{ root().data.pull_request.head.ref }}"
+        valueStrategy: "set"
+      position:
+        x: 2680
+        "y": 410
+      isCollapsed: false
+      integration:
+        id: "e1624255-a929-45be-be3a-00e6ed3c83eb"
+      paused: false
+    - id: "update-web-db-url"
+      name: "Set Web DATABASE_URL00"
+      type: "TYPE_ACTION"
+      component: "render.updateEnvVar"
+      configuration:
+        emitValue: false
+        key: "DATABASE_URL"
+        service: "srv-d8dksse8bjmc73a9jljg"
+        value: "postgresql://superplane22_user:MXAJXRT0aMKcOzNymZDk1noZQAADz8Wb@dpg-d8dl7gernols739fiv20-a/superplane22"
+        valueStrategy: "set"
+      position:
+        x: 2040
+        "y": 410
+      isCollapsed: false
+      integration:
+        id: "e1624255-a929-45be-be3a-00e6ed3c83eb"
+      paused: false
+  edges:
+    - sourceId: "component-node-m5ji1l"
+      targetId: "component-node-a5hqst"
+      channel: "default"
+    - sourceId: "component-node-a5hqst"
+      targetId: "update-worker-redis-url"
+      channel: "success"
+    - sourceId: "render-updateenvvar-set-branch-env-var-b4b9d9"
+      targetId: "render-deploy-deploy-pr-branch-c32735"
+      channel: "default"
+    - sourceId: "render-deploy-deploy-pr-branch-c32735"
+      targetId: "component-node-s62gbv"
+      channel: "success"
+    - sourceId: "component-node-s62gbv"
+      targetId: "github-createissuecomment-comment-preview---risk-930e4a"
+      channel: "default"
+    - sourceId: "render-deploy-deploy-pr-branch-c32735"
+      targetId: "http-analyze-deploy-failure-ca54fb"
+      channel: "failed"
+    - sourceId: "http-analyze-deploy-failure-ca54fb"
+      targetId: "github-createissuecomment-comment-failure---fix-842e79"
+      channel: "success"
+    - sourceId: "github-createissuecomment-comment-failure---fix-842e79"
+      targetId: "render-updateenvvar-reset-branch-to-main-dad3eb"
+      channel: "default"
+    - sourceId: "render-updateenvvar-reset-branch-to-main-dad3eb"
+      targetId: "render-deploy-rollback-deploy--main-af32c7"
+      channel: "default"
+    - sourceId: "github-onpullrequest-on-pr-closed-76e87a"
+      targetId: "render-updateenvvar-reset-branch-to-main-b5e01d"
+      channel: "default"
+    - sourceId: "render-updateenvvar-reset-branch-to-main-b5e01d"
+      targetId: "render-deploy-rollback-deploy--main-f676c9"
+      channel: "default"
+    - sourceId: "update-worker-redis-url"
+      targetId: "update-web-db-url"
+      channel: "default"
+    - sourceId: "update-web-db-url"
+      targetId: "render-updateenvvar-set-branch-env-var-b4b9d9"
+      channel: "default"
+    - sourceId: "github-createissuecomment-comment-preview---risk-930e4a"
+      targetId: "get-db-status"
+      channel: "default"
+    - sourceId: "github-createissuecomment-comment-preview---risk-930e4a"
+      targetId: "get-redis-status"
+      channel: "default"
+    - sourceId: "render-deploy-rollback-deploy--main-f676c9"
+      targetId: "reset-worker-active-branch"
+      channel: "success"
